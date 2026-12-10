@@ -1,0 +1,47 @@
+# =============================================================================
+# GitHub Actions Workflow: Build iOS (.ipa) on macOS Runner
+# Allows building iOS without owning a Mac.
+# Set repository Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, POWERSYNC_URL
+# For TestFlight distribution, add Apple Developer signing certificates or use Codemagic.
+# =============================================================================
+name: Build iOS (DailyUse)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build_ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create .env from GitHub Secrets
+        run: |
+          cat << 'EOF' > .env
+          SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          POWERSYNC_URL=${{ secrets.POWERSYNC_URL }}
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (unsigned archive for verification / signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned .ipa artifact
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r DailyUse-v1.0.0-ios-unsigned.ipa Payload
+
+      - name: Upload iOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DailyUse-iOS-IPA
+          path: DailyUse-v1.0.0-ios-unsigned.ipa

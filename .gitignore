@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment secrets
+.env
+.env.local
+
+# Local release APK outputs & JVM crash dumps
+/releases/
+*.hprof
+hs_err_pid*.log
+

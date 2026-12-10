@@ -1,0 +1,186 @@
+# =============================================================================
+# PowerSync Sync Rules — DailyUse
+#
+# Three buckets per user (as specified in PRD):
+#   1. personal  : Finance tables strictly scoped to request.user_id()
+#   2. workspace : Workspaces, members (with display_name/avatar_url), tasks,
+#                  task_items, notes, labels, entity_labels
+#   3. profiles  : Own profile (teammate names/avatars are synced via workspace_members)
+# =============================================================================
+
+bucket_definitions:
+  # ---------------------------------------------------------------------------
+  # 1. PERSONAL BUCKET (Finance — strictly isolated to the signed-in user)
+  # ---------------------------------------------------------------------------
+  personal:
+    parameters:
+      - SELECT request.user_id() AS user_id
+    data:
+      - SELECT
+          id,
+          user_id,
+          name,
+          kind,
+          initial_balance,
+          is_archived,
+          updated_at,
+          deleted_at
+        FROM wallets
+        WHERE user_id = bucket.user_id
+
+      - SELECT
+          id,
+          user_id,
+          name,
+          kind,
+          icon,
+          color,
+          updated_at,
+          deleted_at
+        FROM finance_categories
+        WHERE user_id = bucket.user_id
+
+      - SELECT
+          id,
+          user_id,
+          type,
+          amount,
+          wallet_id,
+          to_wallet_id,
+          category_id,
+          occurred_at,
+          note,
+          created_at,
+          updated_at,
+          deleted_at
+        FROM transactions
+        WHERE user_id = bucket.user_id
+
+      - SELECT
+          id,
+          user_id,
+          category_id,
+          period_month,
+          amount,
+          updated_at,
+          deleted_at
+        FROM budgets
+        WHERE user_id = bucket.user_id
+
+  # ---------------------------------------------------------------------------
+  # 2. WORKSPACE BUCKET (Personal + Project Workspaces the user belongs to)
+  # ---------------------------------------------------------------------------
+  workspace:
+    parameters:
+      - SELECT workspace_id
+        FROM workspace_members
+        WHERE user_id = request.user_id()
+    data:
+      - SELECT
+          id,
+          name,
+          type,
+          color,
+          owner_id,
+          created_at,
+          updated_at,
+          deleted_at
+        FROM workspaces
+        WHERE id = bucket.workspace_id
+
+      - SELECT
+          id,
+          workspace_id,
+          user_id,
+          role,
+          display_name,
+          avatar_url,
+          joined_at
+        FROM workspace_members
+        WHERE workspace_id = bucket.workspace_id
+
+      - SELECT
+          id,
+          workspace_id,
+          title,
+          description,
+          status,
+          priority,
+          assignee_id,
+          created_by,
+          updated_by,
+          due_at,
+          start_at,
+          end_at,
+          all_day,
+          recurrence_rule,
+          recurrence_parent_id,
+          color,
+          completed_at,
+          created_at,
+          updated_at,
+          deleted_at
+        FROM tasks
+        WHERE workspace_id = bucket.workspace_id
+
+      - SELECT
+          id,
+          task_id,
+          workspace_id,
+          content,
+          is_done,
+          done_by,
+          position,
+          updated_at,
+          deleted_at
+        FROM task_items
+        WHERE workspace_id = bucket.workspace_id
+
+      - SELECT
+          id,
+          workspace_id,
+          title,
+          body,
+          is_pinned,
+          created_by,
+          created_at,
+          updated_at,
+          deleted_at
+        FROM notes
+        WHERE workspace_id = bucket.workspace_id
+
+      - SELECT
+          id,
+          workspace_id,
+          name,
+          color,
+          updated_at,
+          deleted_at
+        FROM labels
+        WHERE workspace_id = bucket.workspace_id
+
+      - SELECT
+          id,
+          label_id,
+          workspace_id,
+          entity_type,
+          entity_id
+        FROM entity_labels
+        WHERE workspace_id = bucket.workspace_id
+
+  # ---------------------------------------------------------------------------
+  # 3. PROFILES BUCKET (Signed-in user's own profile)
+  # ---------------------------------------------------------------------------
+  profiles:
+    parameters:
+      - SELECT request.user_id() AS profile_id
+    data:
+      - SELECT
+          id,
+          display_name,
+          avatar_url,
+          timezone,
+          created_at,
+          updated_at
+        FROM profiles
+        WHERE id = bucket.profile_id
